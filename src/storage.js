@@ -1,20 +1,22 @@
 import fs from 'node:fs';
 
-const TRAINEE_DATA_FILE_PATH = './data/trainees.json';
-const COURSE_DATA_FILE_PATH = './data/courses.json';
+const traineeFile = './data/trainees.json';
+const courseFile = './data/courses.json';
 
 export function loadTraineeData() {
-  // Use the fs module to read the trainees.json file and return the data as a JavaScript object  
+  const data = fs.readFileSync(traineeFile, 'utf8');
+  return JSON.parse(data);
 }
 
-export function saveTraineeData() {
-  // Use the fs module to write the updated trainee data back to the trainees.json file 
+export function saveTraineeData(trainees) {
+  fs.writeFileSync(traineeFile, JSON.stringify(trainees, null, 2));
 }
 
 export function loadCourseData() {
-  // TODO: Implement
+  const data = fs.readFileSync(courseFile, 'utf8');
+  return JSON.parse(data);
 }
 
-export function saveCourseData() {
-  // TODO: Implement
+export function saveCourseData(courses) {
+  fs.writeFileSync(courseFile, JSON.stringify(courses, null, 2));
 }
