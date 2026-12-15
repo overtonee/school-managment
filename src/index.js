@@ -5,6 +5,25 @@ import { handleTraineeCommand } from './traineeCommands.js';
 import { handleCourseCommand } from './courseCommands.js';
 import { handleExportCommand } from './exportCommands.js';
 
+const HELP = `Commands:
+  TRAINEE ADD <firstName> <lastName>
+  TRAINEE UPDATE <id> <firstName> <lastName>
+  TRAINEE DELETE <id>
+  TRAINEE GET <id>
+  TRAINEE GETALL
+  TRAINEE SEARCH <query>
+  COURSE ADD <name> <startDate yyyy-MM-dd>
+  COURSE UPDATE <id> <name> <startDate yyyy-MM-dd>
+  COURSE DELETE <id>
+  COURSE JOIN <courseId> <traineeId>
+  COURSE LEAVE <courseId> <traineeId>
+  COURSE GET <id>
+  COURSE GETALL
+  EXPORT HTML <fileName>
+  HELP
+  QUIT (or q)
+Commands are written in capital letters. Values cannot contain spaces.`;
+
 function runCommand(line) {
   const { command, subcommand, args } = parseCommand(line);
 
@@ -17,6 +36,9 @@ function runCommand(line) {
 
     case 'EXPORT':
       return handleExportCommand(subcommand, args);
+
+    case 'HELP':
+      return HELP;
 
     default:
       return `ERROR: Invalid command ${command}`;
@@ -33,7 +55,7 @@ function print(output) {
 
 const prompt = promptSync({ sigint: true });
 console.log(chalk.green('Welcome to School Management System!'));
-console.log('Type QUIT or q to exit.');
+console.log('Type HELP to see all commands, QUIT or q to exit.');
 while (true) {
   const line = prompt('> ').trim();
 
