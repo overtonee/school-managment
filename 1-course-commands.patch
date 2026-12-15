@@ -1,0 +1,251 @@
+diff --git a/src/courseCommands.js b/src/courseCommands.js
+index a36b55c..33bae43 100644
+--- a/src/courseCommands.js
++++ b/src/courseCommands.js
+@@ -1,33 +1,173 @@
+-import { saveCourseData, loadCourseData } from './storage.js';
++import { loadCourseData, saveCourseData, loadTraineeData } from './storage.js';
++import {
++  randomId,
++  findById,
++  removeById,
++  isMissing,
++  isValidDate,
++  notFound,
++  formatTrainee,
++  formatList,
++} from './utils.js';
+ 
+-function addCourse() {
+-  // TODO: Implement logic
++export const MAX_PARTICIPANTS = 20;
++export const MAX_COURSES_PER_TRAINEE = 5;
++
++const INVALID_DATE = 'ERROR: Invalid start date. Must be in yyyy-MM-dd format';
++
++function formatCourse(course) {
++  return `${course.id} ${course.name} ${course.startDate}`;
++}
++
++// Business rules for joining, kept free of file access so they can be unit tested.
++// Returns an error message, or undefined when the trainee may join.
++export function getJoinError(course, trainee, allCourses) {
++  if (course.participants.includes(trainee.id)) {
++    return 'ERROR: The Trainee has already joined this course';
++  }
++  if (course.participants.length >= MAX_PARTICIPANTS) {
++    return 'ERROR: The course is full.';
++  }
++  const joined = allCourses.filter((c) => c.participants.includes(trainee.id));
++  if (joined.length >= MAX_COURSES_PER_TRAINEE) {
++    return 'ERROR: A trainee is not allowed to join more than 5 courses.';
++  }
++}
++
++export function getLeaveError(course, trainee) {
++  if (!course.participants.includes(trainee.id)) {
++    return 'ERROR: The Trainee did not join the course';
++  }
++}
++
++// Shared first steps of JOIN and LEAVE: check the input and look up both records.
++// Returns { error } or { courses, course, trainee }.
++function findCourseAndTrainee(courseId, traineeId) {
++  if (isMissing(courseId, traineeId)) {
++    return { error: 'ERROR: Must provide course ID and trainee ID' };
++  }
++  const courses = loadCourseData();
++  const course = findById(courses, courseId);
++  if (!course) return { error: notFound('Course', courseId) };
++
++  const trainee = findById(loadTraineeData(), traineeId);
++  if (!trainee) return { error: notFound('Trainee', traineeId) };
++
++  return { courses, course, trainee };
++}
++
++function addCourse(name, startDate) {
++  if (isMissing(name, startDate)) {
++    return 'ERROR: Must provide course name and start date';
++  }
++  if (!isValidDate(startDate)) return INVALID_DATE;
++
++  const courses = loadCourseData();
++  const course = { id: randomId(courses), name, startDate, participants: [] };
++  courses.push(course);
++  saveCourseData(courses);
++  return `CREATED: ${formatCourse(course)}`;
+ }
+ 
+-function updateCourse() {
+-  // TODO: Implement logic
++function updateCourse(id, name, startDate) {
++  if (isMissing(id, name, startDate)) {
++    return 'ERROR: Must provide ID, name and start date.';
++  }
++  const courses = loadCourseData();
++  const course = findById(courses, id);
++  if (!course) return notFound('Course', id);
++  if (!isValidDate(startDate)) return INVALID_DATE;
++
++  course.name = name;
++  course.startDate = startDate;
++  saveCourseData(courses);
++  return `UPDATED: ${formatCourse(course)}`;
+ }
+ 
+-function deleteCourse() {
+-  // TODO: Implement logic
++function deleteCourse(id) {
++  const courses = loadCourseData();
++  const course = findById(courses, id);
++  if (!course) return notFound('Course', id);
++
++  saveCourseData(removeById(courses, id));
++  return `DELETED: ${course.id} ${course.name}`;
+ }
+ 
+-function joinCourse() {
+-  // TODO: Implement logic
++function joinCourse(courseId, traineeId) {
++  const { error, courses, course, trainee } = findCourseAndTrainee(
++    courseId,
++    traineeId
++  );
++  if (error) return error;
++
++  const joinError = getJoinError(course, trainee, courses);
++  if (joinError) return joinError;
++
++  course.participants.push(trainee.id);
++  saveCourseData(courses);
++  return `${trainee.firstName} ${trainee.lastName} Joined ${course.name}`;
+ }
+ 
+-function leaveCourse() {
+-  // TODO: Implement logic
++function leaveCourse(courseId, traineeId) {
++  const { error, courses, course, trainee } = findCourseAndTrainee(
++    courseId,
++    traineeId
++  );
++  if (error) return error;
++
++  const leaveError = getLeaveError(course, trainee);
++  if (leaveError) return leaveError;
++
++  course.participants = course.participants.filter((p) => p !== trainee.id);
++  saveCourseData(courses);
++  return `${trainee.firstName} ${trainee.lastName} Left ${course.name}`;
+ }
+ 
+-function getCourse() {
+-  // TODO: Implement logic
++function getCourse(id) {
++  const course = findById(loadCourseData(), id);
++  if (!course) return notFound('Course', id);
++
++  const trainees = loadTraineeData();
++  const participantLines = course.participants
++    .map((traineeId) => findById(trainees, traineeId))
++    .filter(Boolean)
++    .map((trainee) => `- ${formatTrainee(trainee)}`);
++
++  return [
++    formatCourse(course),
++    `Participants (${participantLines.length}):`,
++    ...participantLines,
++  ].join('\n');
+ }
+ 
+ function getAllCourses() {
+-  // TODO: Implement logic
++  const lines = loadCourseData()
++    .sort((a, b) => a.startDate.localeCompare(b.startDate))
++    .map((course) => {
++      const count = course.participants.length;
++      const full = count >= MAX_PARTICIPANTS ? ' FULL' : '';
++      return `${formatCourse(course)} ${count}${full}`;
++    });
++  return formatList('Courses', lines);
+ }
+ 
+ export function handleCourseCommand(subcommand, args) {
+-  // Read the subcommand and call the appropriate function with the arguments
+-}
+\ No newline at end of file
++  switch (subcommand) {
++    case 'ADD':
++      return addCourse(...args);
++    case 'UPDATE':
++      return updateCourse(...args);
++    case 'DELETE':
++      return deleteCourse(...args);
++    case 'JOIN':
++      return joinCourse(...args);
++    case 'LEAVE':
++      return leaveCourse(...args);
++    case 'GET':
++      return getCourse(...args);
++    case 'GETALL':
++      return getAllCourses();
++    default:
++      return `ERROR: Invalid command COURSE ${subcommand}`.trimEnd();
++  }
++}
+diff --git a/tests/course-rules.test.js b/tests/course-rules.test.js
+new file mode 100644
+index 0000000..5a3a19b
+--- /dev/null
++++ b/tests/course-rules.test.js
+@@ -0,0 +1,50 @@
++import { describe, expect, test } from 'vitest';
++import { getJoinError, getLeaveError } from '../src/courseCommands.js';
++
++const trainee = { id: 1, firstName: 'John', lastName: 'Doe' };
++
++function course(id, participants) {
++  return { id, name: `Course ${id}`, startDate: '2027-01-01', participants };
++}
++
++describe('getJoinError', () => {
++  test('allows a trainee to join a course with space', () => {
++    const c = course(10, []);
++    expect(getJoinError(c, trainee, [c])).toBeUndefined();
++  });
++
++  test('refuses a trainee who already joined', () => {
++    const c = course(10, [1]);
++    expect(getJoinError(c, trainee, [c])).toBe(
++      'ERROR: The Trainee has already joined this course'
++    );
++  });
++
++  test('refuses when the course has 20 participants', () => {
++    const c = course(
++      10,
++      Array.from({ length: 20 }, (_, i) => 100 + i)
++    );
++    expect(getJoinError(c, trainee, [c])).toBe('ERROR: The course is full.');
++  });
++
++  test('refuses a trainee who is already in 5 courses', () => {
++    const joined = [1, 2, 3, 4, 5].map((id) => course(id, [1]));
++    const c = course(10, []);
++    expect(getJoinError(c, trainee, [...joined, c])).toBe(
++      'ERROR: A trainee is not allowed to join more than 5 courses.'
++    );
++  });
++});
++
++describe('getLeaveError', () => {
++  test('refuses a trainee who is not in the course', () => {
++    expect(getLeaveError(course(10, []), trainee)).toBe(
++      'ERROR: The Trainee did not join the course'
++    );
++  });
++
++  test('allows a participant to leave', () => {
++    expect(getLeaveError(course(10, [1]), trainee)).toBeUndefined();
++  });
++});
