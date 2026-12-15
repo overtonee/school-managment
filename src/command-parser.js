@@ -1,3 +1,10 @@
+// Splits a line like "TRAINEE ADD John Doe" into its parts:
+// { command: 'TRAINEE', subcommand: 'ADD', args: ['John', 'Doe'] }
+//
+// Commands are case sensitive and parameters never contain spaces,
+// so splitting on whitespace is enough.
 export function parseCommand(userInput) {
-  // TODO: Implement the logic to parse the user input and return an object with the command, subcommand, and arguments
+  const words = (userInput ?? '').trim().split(/\s+/).filter(Boolean);
+  const [command = '', subcommand = '', ...args] = words;
+  return { command, subcommand, args };
 }
